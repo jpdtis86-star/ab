@@ -1,0 +1,425 @@
+<div id="gameContainer">
+
+<style>
+@keyframes bgShift{
+0%{background-position:0% 50%;}
+50%{background-position:100% 50%;}
+100%{background-position:0% 50%;}
+}
+
+@keyframes floatParticle{
+0%{
+transform:translateY(0px);
+opacity:0.2;
+}
+100%{
+transform:translateY(-100px);
+opacity:0.8;
+}
+}
+
+@keyframes effectFloat{
+0%{
+transform:translateY(0px) scale(1);
+opacity:1;
+}
+100%{
+transform:translateY(-120px) scale(1.8);
+opacity:0;
+}
+}
+
+body{
+margin:0;
+font-family:Georgia, serif;
+background:linear-gradient(270deg,#050505,#1a1200,#111,#000);
+background-size:400% 400%;
+animation:bgShift 15s ease infinite;
+color:#d4af37;
+text-align:center;
+overflow-x:hidden;
+}
+
+#titleScreen{
+position:fixed;
+inset:0;
+display:flex;
+flex-direction:column;
+justify-content:center;
+align-items:center;
+background:rgba(0,0,0,0.7);
+z-index:10;
+overflow:hidden;
+}
+
+#coverArt{
+position:absolute;
+inset:0;
+width:100%;
+height:100%;
+object-fit:cover;
+opacity:0.35;
+pointer-events:none;
+}
+
+#titleScreen h1,
+#titleScreen p,
+#titleScreen button{
+position:relative;
+z-index:20;
+}
+
+h1{
+font-size:70px;
+letter-spacing:6px;
+color:gold;
+}
+
+button{
+padding:15px 25px;
+margin:10px;
+background:linear-gradient(#d4af37,#8b6f1e);
+border:none;
+color:black;
+font-weight:bold;
+cursor:pointer;
+}
+
+.card{
+display:inline-block;
+width:220px;
+margin:10px;
+padding:20px;
+background:#111;
+border:2px solid gold;
+}
+
+.companion{
+width:500px;
+margin:20px auto;
+padding:20px;
+background:#111;
+border:2px solid gold;
+}
+
+.portrait{
+width:100px;
+height:100px;
+object-fit:cover;
+border-radius:50%;
+border:3px solid gold;
+}
+
+#particles{
+position:fixed;
+inset:0;
+pointer-events:none;
+}
+
+.particle{
+position:absolute;
+width:8px;
+height:8px;
+background:gold;
+border-radius:50%;
+animation:floatParticle linear infinite;
+}
+
+.effectParticle{
+position:fixed;
+font-size:32px;
+pointer-events:none;
+z-index:9999;
+animation:effectFloat 1.5s forwards;
+}
+
+#gameUI{
+display:none;
+padding:20px;
+}
+
+#log{
+margin-top:20px;
+font-size:20px;
+color:orange;
+}
+
+#musicControl{
+position:fixed;
+top:20px;
+right:20px;
+z-index:999;
+background:black;
+color:gold;
+padding:10px;
+border:1px solid gold;
+cursor:pointer;
+}
+</style>
+
+<audio id="bgm" loop>
+<source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" type="audio/mpeg">
+</audio>
+
+<div id="musicControl">🎵 BGM</div>
+<div id="particles"></div>
+
+<div id="titleScreen">
+<img id="coverArt" src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e">
+<h1>アイランド・ファイルズ</h1>
+<p>秘密は人間関係から崩壊する</p>
+<button id="startBtn">ゲーム開始</button>
+</div>
+
+<div id="gameUI">
+
+<div class="card">
+報道注目度<br>
+<span id="media">20</span>%
+</div>
+
+<div class="card">
+島の安定度<br>
+<span id="stability">80</span>%
+</div>
+
+<div class="card">
+経過日数<br>
+<span id="day">1</span>日
+</div>
+
+<div>
+<button id="vacationBtn">休暇</button>
+<button id="therapyBtn">カウンセリング</button>
+<button id="securityBtn">監視強化</button>
+<button id="vipBtn">VIP接待</button>
+<button id="recruitBtn">新規勧誘</button>
+</div>
+
+<div id="companionList"></div>
+<div id="log">感情を管理してください</div>
+</div>
+
+</div>
+
+<script>
+let media=20;
+let stability=80;
+let day=1;
+
+let companions=[
+{name:"エマ",photo:"https://picsum.photos/seed/emma/120/120",stress:60,trust:40,escape:30},
+{name:"ルーカス",photo:"https://picsum.photos/seed/lucas/120/120",stress:30,trust:70,escape:10},
+{name:"ソフィア",photo:"https://picsum.photos/seed/sophia/120/120",stress:75,trust:20,escape:50}
+];
+
+function createParticles(){
+const container=document.getElementById("particles");
+
+for(let i=0;i<25;i++){
+let p=document.createElement("div");
+p.className="particle";
+p.style.left=Math.random()*100+"%";
+p.style.top=Math.random()*100+"%";
+p.style.animationDuration=(Math.random()*6+5)+"s";
+container.appendChild(p);
+}
+}
+
+function spawnEffectParticle(emoji){
+for(let i=0;i<8;i++){
+let p=document.createElement("div");
+p.className="effectParticle";
+p.innerHTML=emoji;
+
+p.style.left=(window.innerWidth/2+Math.random()*250-125)+"px";
+p.style.top=(window.innerHeight/2+Math.random()*120-60)+"px";
+
+document.body.appendChild(p);
+
+setTimeout(()=>{
+p.remove();
+},1500);
+}
+}
+
+function startGame(){
+document.getElementById("titleScreen").style.display="none";
+document.getElementById("gameUI").style.display="block";
+
+createParticles();
+
+document.getElementById("bgm").play().catch(()=>{});
+
+renderCompanions();
+}
+
+function renderCompanions(){
+let html="";
+
+companions.forEach(c=>{
+let mood="🙂";
+
+if(c.stress>=70) mood="😰";
+if(c.escape>=60) mood="🏃";
+if(c.trust>=80) mood="😌";
+
+html+=`
+<div class="companion">
+<img class="portrait" src="${c.photo}">
+<h3>${c.name} ${mood}</h3>
+ストレス:${c.stress}<br>
+信頼:${c.trust}<br>
+逃亡リスク:${c.escape}
+</div>
+`;
+});
+
+document.getElementById("companionList").innerHTML=html;
+document.getElementById("media").textContent=media;
+document.getElementById("stability").textContent=stability;
+document.getElementById("day").textContent=day;
+}
+
+function log(msg){
+document.getElementById("log").textContent=msg;
+}
+
+function giveVacation(){
+companions.forEach(c=>{
+c.stress-=15;
+c.trust+=10;
+c.escape-=10;
+});
+spawnEffectParticle("❤️");
+log("休暇を与えました");
+renderCompanions();
+}
+
+function provideTherapy(){
+companions.forEach(c=>{
+c.stress-=20;
+c.trust+=5;
+});
+spawnEffectParticle("✨");
+log("心理ケアを実施しました");
+renderCompanions();
+}
+
+function increaseSecurity(){
+companions.forEach(c=>{
+c.escape-=20;
+c.stress+=10;
+});
+spawnEffectParticle("💦");
+log("監視を強化しました");
+renderCompanions();
+}
+
+function hostVIP(){
+companions.forEach(c=>{
+c.stress+=20;
+c.escape+=10;
+});
+media+=10;
+stability-=10;
+spawnEffectParticle("🍷");
+log("VIP接待を行いました");
+renderCompanions();
+}
+
+function recruitCompanion(){
+const names=["ユナ","レン","カイ","ミア","ソラ"];
+const name=names[Math.floor(Math.random()*names.length)];
+const seed=Math.floor(Math.random()*10000);
+
+companions.push({
+name:name,
+photo:"https://picsum.photos/seed/"+seed+"/120/120",
+stress:40,
+trust:50,
+escape:20
+});
+
+spawnEffectParticle("💋");
+
+media+=5;
+stability-=5;
+
+log(name+"を勧誘しました");
+renderCompanions();
+}
+
+document.getElementById("startBtn")
+.addEventListener("click",startGame);
+
+document.getElementById("vacationBtn")
+.addEventListener("click",giveVacation);
+
+document.getElementById("therapyBtn")
+.addEventListener("click",provideTherapy);
+
+document.getElementById("securityBtn")
+.addEventListener("click",increaseSecurity);
+
+document.getElementById("vipBtn")
+.addEventListener("click",hostVIP);
+
+document.getElementById("recruitBtn")
+.addEventListener("click",recruitCompanion);
+
+document.getElementById("musicControl")
+.addEventListener("click",function(){
+const bgm=document.getElementById("bgm");
+
+if(bgm.paused){
+bgm.play();
+}else{
+bgm.pause();
+}
+});
+
+setInterval(()=>{
+
+if(document.getElementById("gameUI").style.display!=="block"){
+return;
+}
+
+day++;
+
+companions.forEach(c=>{
+c.stress+=Math.floor(Math.random()*8);
+
+if(c.stress>80){
+c.escape+=10;
+}
+
+if(c.trust<30){
+c.escape+=5;
+}
+
+if(c.escape>=100){
+alert(c.name+"が逃亡し告発しました。ゲームオーバー");
+location.reload();
+}
+});
+
+if(media>=100){
+alert("報道調査開始。ゲームオーバー");
+location.reload();
+}
+
+if(stability<=0){
+alert("島の秩序が崩壊しました。ゲームオーバー");
+location.reload();
+}
+
+if(day>=30){
+alert("30日間秘密を維持しました。ゲームクリア");
+location.reload();
+}
+
+renderCompanions();
+
+},5000);
+</script>
